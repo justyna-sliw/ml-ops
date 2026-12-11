@@ -103,6 +103,9 @@ app = FastAPI(title="Sentiment Analysis API", lifespan=lifespan)
 
 
 def run_predictions(texts: list[str]) -> list[PredictionResult]:
+    """
+    Helper for running predictions with observed latency.
+    """
     try:
         for text in texts:
             if sum(1 for c in text if not c.isspace()) > 2000:
@@ -144,6 +147,13 @@ def run_predictions(texts: list[str]) -> list[PredictionResult]:
         log("ERROR", f"An exception occurred while running a prediction: {e}")
         raise e
 
+def run_prediction(text: str) -> PredictionResult:
+    """
+    Compatibility wrapper for a single-text prediction
+    """
+    result = run_predictions([text])[0]
+    return result
+
 
 # TODO (Task 6): Implement the /metrics endpoint.
 # Return the Prometheus metrics in the correct format using generate_latest()
@@ -172,8 +182,8 @@ def predict(request: PredictRequest):
     if not text:
         raise HTTPException(status_code=422, detail="The text in the request cannot be empty")
 
-    # Run the prediction and return the first result
-    result = run_predictions([text])[0]
+    # Run the prediction and return the result
+    result = run_prediction(text)
     return result
 
 
