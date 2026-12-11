@@ -16,15 +16,45 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 from utils import load_classifier
 
-# TODO (Task 6)
-# Configure the Python logger using basicConfig.
+import logging
+import json
+import datetime
+logger= logging.getLogger(__name__)
 
+logging.basicConfig(level=logging.INFO)
 
-# TODO (Task 6)
-# Implement a structured logging helper that emits each log entry as a JSON
-# object containing at least a timestamp, level, and message field.
 def log(level: str, message: str, **kwargs) -> None:
-    pass
+    """
+    A structured logging helper that emits each log entry as a JSON
+    object containing at least a timestamp, level, and message field.
+    """
+    level_clean = level.strip().upper()
+    json_dict = {
+        "timestamp": datetime.now().isoformat(),
+        "level": level_clean,
+        "message": message
+    }
+
+    for k, v in kwargs.items():
+        if k in ['timestamp', 'level', 'message']:
+            # Ignore core fields if passed through kwargs
+            continue
+        # Append the key-value pair from kwargs to the json dict
+        json_dict[k] = v
+
+    json_obj = json.dumps(json_dict, default=str)
+
+    if level_clean == 'INFO':
+        logger.info(json_obj)
+    elif level_clean == 'WARNING':
+        logger.warning(json_obj)
+    elif level_clean == 'ERROR':
+        logger.error(json_obj)
+    elif level_clean == 'CRITICAL':
+        logger.critical(json_obj)
+    else:
+        # Fallback to info
+        logger.info(json_obj)
 
 
 # TODO (Task 6)
