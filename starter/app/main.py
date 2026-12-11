@@ -12,13 +12,14 @@ import os
 from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from utils import load_classifier
+import time
 
 import logging
 import json
-import datetime
+from datetime import datetime, UTC
 logger= logging.getLogger(__name__)
 
 logging.basicConfig(level=logging.INFO)
@@ -30,7 +31,7 @@ def log(level: str, message: str, **kwargs) -> None:
     """
     level_clean = level.strip().upper()
     json_dict = {
-        "timestamp": datetime.now().isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
         "level": level_clean,
         "message": message
     }
@@ -103,24 +104,44 @@ app = FastAPI(title="Sentiment Analysis API", lifespan=lifespan)
 
 def run_predictions(texts: list[str]) -> list[PredictionResult]:
     try:
-        # TODO (Task 3): Log a warning using log() if any input text exceeds 2000
-        # characters — the model will silently truncate it, so this makes it visible.
+        for text in texts:
+            if sum(1 for c in text if not c.isspace()) > 2000:
+                log("WARNING", f"Input text starting with {text[:10]} exceeds 2000 characters. The model will truncate the text.")
 
-        # TODO (Task 3): Record the start time, run batch inference using
-        # classifiers["sentiment"], and compute latency_ms from start to finish.
+        # Run batch inference and compute the latency in ms
+        start_time = time.time_ns()
+        outputs = classifiers["sentiment"](texts)
+        end_time = time.time_ns()
+        # Convert the difference from ns to ms
+        latency_ms = (end_time - start_time) / 1_000_000
 
-        # TODO (Task 3): Build and return a list of PredictionResult objects from
-        # the inference results (each result has "label" and "score" keys).
+        # Build and return a list of PredictionResult objects from
+        # the inference results
+        prediction_results = []
+        for i, output in enumerate(outputs):
+            # Extract label and score from the response
+            # Note: If the fields are missing, an exception is raised
+            # and the case is logged as an error
+            label = output["label"]
+            score = output["score"]
+            # Append the PredictionResult object with all fields initialized
+            prediction_results.append(PredictionResult(
+                text=texts[i],
+                sentiment=label,
+                confidence=score,
+                latency_ms=latency_ms
+            ))
 
-        # TODO (Task 6): Observe latency_ms on PREDICTION_LATENCY and increment
-        # PREDICTION_REQUESTS (labelled by sentiment) for each prediction.
+            # TODO (Task 6): Observe latency_ms on PREDICTION_LATENCY and increment
+            # PREDICTION_REQUESTS (labelled by sentiment) for each prediction.
 
-        # TODO (Task 6): Log each prediction using log() with sentiment, confidence,
-        # and latency_ms fields.
-        raise NotImplementedError
+            # Log each successful prediction
+            log("INFO", "Successfully parsed the prediction", sentiment=label, confidence=score, latency_ms=latency_ms)
+        return prediction_results
     except Exception as e:
-        # TODO (Task 6): Increment PREDICTION_ERRORS, log the error using log(),
-        # then re-raise.
+        # TODO (Task 6): Increment PREDICTION_ERRORS
+        # Log an unsuccessful prediction as an error 
+        log("ERROR", f"An exception occurred while running a prediction: {e}")
         raise e
 
 
@@ -133,31 +154,43 @@ def metrics():
     raise NotImplementedError
 
 
-# TODO: Implement the /health endpoint.
-# Return {"status": "ok"} when the model
-# is loaded, and raise an HTTP 503 error when it is not.
 @app.get("/health")
 def health():
-    raise NotImplementedError
+    if not classifiers.get("sentiment", None):
+        raise HTTPException(status_code=503, detail="The sentiment classifier is not ready")
+    return {"status": "ok"}
 
 
-# TODO: Implement the POST /predict endpoint.
-# Accept a PredictRequest and return a PredictionResult.
-# Return HTTP 503 if the model is not loaded
-# Return HTTP 422 if the text is empty
 @app.post("/predict", response_model=PredictionResult)
 def predict(request: PredictRequest):
-    raise NotImplementedError
+    # Make sure the model is ready
+    if not classifiers.get("sentiment", None):
+        raise HTTPException(status_code=503, detail="The sentiment classifier is not ready")
+    
+    # Extract the text from the request and validate 
+    text = request.text.strip()
+    if not text:
+        raise HTTPException(status_code=422, detail="The text in the request cannot be empty")
+
+    # Run the prediction and return the first result
+    result = run_predictions([text])[0]
+    return result
 
 
-# TODO: Implement the POST /predict/batch endpoint.
-# Accept a PredictBatchRequest and return a list of PredictionResult.
-# Return HTTP 503 if the model is not loaded
-# and HTTP 422 if the texts list is empty.
 @app.post("/predict/batch", response_model=list[PredictionResult])
 def predict_batch(request: PredictBatchRequest):
-    raise NotImplementedError
+    # Make sure the model is ready
+    if not classifiers.get("sentiment", None):
+        raise HTTPException(status_code=503, detail="The sentiment classifier is not ready")
+    
+    # Extract the text from the request and validate 
+    texts = request.texts
+    if not texts:
+        raise HTTPException(status_code=422, detail="The text list in the request cannot be empty")
 
+    # Run the predictions on the batch and return results
+    results = run_predictions(texts)
+    return results
 
 if __name__ == "__main__":
     import uvicorn
