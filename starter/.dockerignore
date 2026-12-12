@@ -1,0 +1,11 @@
+.env
+*.pyc
+__pycache__
+mlartifacts/
+mlflow.db
+data/
+tests/
+.git
+.gitignore
+.dvc
+.dvcignore
