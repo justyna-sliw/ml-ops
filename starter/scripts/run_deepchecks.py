@@ -15,6 +15,9 @@ import yaml
 from app.utils import load_classifier
 from dotenv import load_dotenv
 
+from deepchecks.nlp import TextData
+from deepchecks.nlp.checks import PropertyDrift, PredictionDrift
+
 load_dotenv()
 
 
@@ -43,21 +46,42 @@ def main():
     stream_texts = stream_df["text"].tolist()
     test_texts = test_df["text"].tolist()
 
-    # TODO: Create two TextData objects from the text lists above: one for stream_texts
-    # and one for test_texts. Use task_type="text_classification".
-    # Then call calculate_builtin_properties() on each to compute NLP properties.
-    # https://docs.deepchecks.com/stable/nlp/usage_guides/text_data_object.html#nlp-textdata-object
+    # Initialize the TextData objects
+    stream_text_data = TextData(raw_text=stream_texts, task_type="text_classification")
+    test_text_data = TextData(raw_text=test_texts, task_type="text_classification")
 
-    # TODO: Compute NLP Property Drift between test_dataset (reference) and stream_dataset (current).
-    # Extract the "Sentiment" drift score from the result and compare it against
-    # property_drift_threshold.
-    # If it exceeds the threshold, print an error message and terminate with failure exit code
-    # https://docs.deepchecks.com/stable/nlp/auto_checks/train_test_validation/plot_property_drift.html#nlp-property-drift
+    # Compute the default properties
+    stream_text_data.calculate_builtin_properties()
+    test_text_data.calculate_builtin_properties()
 
-    # TODO: Run predictions on both datasets with run_predictions(), then compute Prediction Drift.
-    # Add a condition to fail if drift score is above the prediction_drift_threshold
-    # If drift exceeds threshold, print an error message and terminate with failure exit code
-    # https://docs.deepchecks.com/stable/general/guides/drift_guide.html#text-nlp-checks
+    # Compute NLP Property Drift 
+    property_check_result = PropertyDrift().run(stream_text_data, test_text_data)
+    property_result_value = property_check_result.value
+    
+    # Extract the sentiment drift score and compare against the threshold 
+    sentiment_drift_score = property_result_value["Sentiment"]["Drift score"]
+    if sentiment_drift_score > property_drift_threshold:
+        print(f"Error: The Property Sentiment Drift score of {sentiment_drift_score} exceeds the threshold")
+        sys.exit(1)
+
+    print(f"Info: Property Drift check PASSED with score: {sentiment_drift_score}")
+
+    # Run predictions on stream and test texts 
+    stream_labels = run_predictions(classifier, stream_texts)
+    test_labels = run_predictions(classifier, test_texts)
+
+    # Compute the Prediction Drift
+    prediction_check_result = PredictionDrift().run(train_dataset=stream_df, test_dataset=test_df,
+                                                    train_predictions=stream_labels, test_predictions=test_labels)
+    prediction_result_value = prediction_check_result.value
+
+    # Extract the Drift score and compare against the threshold
+    prediction_drift_score = prediction_result_value["Drift score"]
+    if prediction_drift_score > prediction_drift_threshold:
+        print(f"Error: The Prediction Drift score of {prediction_drift_score} exceeds the threshold")
+        sys.exit(1)
+
+    print(f"Info: Prediction Drift check PASSED with score: {prediction_drift_score}")
 
 
 if __name__ == "__main__":
