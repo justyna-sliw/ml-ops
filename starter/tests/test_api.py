@@ -4,7 +4,9 @@ Integration tests for the Sentiment Analysis API.
 
 import pytest
 from fastapi.testclient import TestClient
-from app.main import app, PredictRequest, PredictBatchRequest, PredictionResult
+
+from app.main import PredictBatchRequest, PredictionResult, PredictRequest, app
+
 
 @pytest.fixture()
 def client():

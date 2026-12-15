@@ -8,18 +8,18 @@ Endpoints:
     GET  /metrics         — Prometheus metrics
 """
 
+import json
+import logging
 import os
+import time
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from utils import load_classifier
-import time
 
-import logging
-import json
-from datetime import datetime, UTC
 logger= logging.getLogger(__name__)
 
 logging.basicConfig(level=logging.INFO)
@@ -145,7 +145,7 @@ def run_predictions(texts: list[str]) -> list[PredictionResult]:
         # TODO (Task 6): Increment PREDICTION_ERRORS
         # Log an unsuccessful prediction as an error 
         log("ERROR", f"An exception occurred while running a prediction: {e}")
-        raise e
+        raise
 
 def run_prediction(text: str) -> PredictionResult:
     """
@@ -208,5 +208,5 @@ if __name__ == "__main__":
     uvicorn.run(
         app,
         host=os.getenv("API_HOST", "0.0.0.0"),
-        port=int(os.getenv("API_PORT", 8000)),
+        port=int(os.getenv("API_PORT", "8000")),
     )

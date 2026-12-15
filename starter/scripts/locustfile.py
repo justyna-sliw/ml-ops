@@ -6,8 +6,9 @@ Run: locust -f locustfile.py --host http://localhost:8000
 Then open http://localhost:8089 to configure and start the test.
 """
 
-from locust import HttpUser, between, task
 import random
+
+from locust import HttpUser, between, task
 
 SAMPLE_HEADLINES = [
     "The company reported record profits and raised its dividend.",

@@ -6,10 +6,11 @@ the required threshold.
 Run:
     python scripts/promote.py
 """
+import os
+
 import yaml
 from dotenv import load_dotenv
 from mlflow import MlflowClient
-import os
 
 load_dotenv()
 

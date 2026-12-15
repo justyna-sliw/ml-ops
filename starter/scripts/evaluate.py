@@ -8,6 +8,7 @@ Run:
 
 import os
 
+import mlflow
 import pandas as pd
 from dotenv import load_dotenv
 from sklearn.metrics import (
@@ -18,9 +19,6 @@ from sklearn.metrics import (
     recall_score,
 )
 from transformers import pipeline
-
-import mlflow
-
 
 load_dotenv()
 
@@ -69,7 +67,7 @@ def main():
     mlflow.set_tracking_uri(tracking_uri)
     mlflow.set_experiment(experiment_name) # creates the experiment if does not exist yet
 
-    with mlflow.start_run() as run:
+    with mlflow.start_run():
         # Load the data and build the classifier
         texts, y_true = load_test_data(test_path)
         classifier = build_classifier(model_id)
