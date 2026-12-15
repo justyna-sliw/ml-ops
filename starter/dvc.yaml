@@ -3,7 +3,6 @@ stages:
     cmd: python scripts/load_data.py
     deps:
       - scripts/load_data.py
-      - .env
     params:
       - prepare.test_size
       - prepare.random_seed
