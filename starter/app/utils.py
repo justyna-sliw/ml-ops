@@ -2,9 +2,33 @@
 Model loading utilities.
 """
 
+import json
 import os
 
-from transformers import pipeline
+from dotenv import load_dotenv
+
+load_dotenv()
+
+def download_and_patch_model(model_id: str) -> None:
+    """
+    Download the model and fix the broken id2label in the config.
+    The model was saved with float values (0.0, 1.0, 2.0) instead of string labels,
+    which causes newer versions of transformers to reject the config.
+    """
+    from huggingface_hub import hf_hub_download
+
+    config_path = hf_hub_download(repo_id=model_id, filename="config.json")
+    print(config_path)
+    with open(config_path) as f:
+        config = json.load(f)
+
+    config["id2label"] = {"0": "negative", "1": "neutral", "2": "positive"}
+    config["label2id"] = {"negative": "0", "neutral": "1", "positive": "2"}
+
+    with open(config_path, "w") as f:
+        json.dump(config, f, indent=2)
+
+    print(f"Patched config.json for {model_id}")
 
 
 def load_classifier():
@@ -20,12 +44,24 @@ def load_classifier():
     if model_source == "huggingface":
         hf_model_id = os.getenv("HF_MODEL_ID", "baptle/FinBERT_market_based")
         print(f"Loading model from HuggingFace: {hf_model_id}")
-        return pipeline(
-            "text-classification",
-            model=hf_model_id,
-            tokenizer=hf_model_id,
-            device="cpu",
-        )
+        try:
+            download_and_patch_model(hf_model_id)
+
+            from transformers import pipeline
+
+            classifier = pipeline(
+                "text-classification",
+                model=hf_model_id,
+                tokenizer=hf_model_id,
+                device="cpu"
+            )
+            result = classifier("The company reported record profits this quarter.")
+            assert result and result[0]["label"] in {"positive", "negative", "neutral"}
+            print(f"Model loaded and inference OK  -->  {result[0]}")
+            return classifier
+        except Exception as e:
+            print(f"[FAIL] Model check failed: {e}")
+            raise
 
     import mlflow.transformers
 
