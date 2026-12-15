@@ -71,8 +71,13 @@ def main():
     test_labels = run_predictions(classifier, test_texts)
 
     # Compute the Prediction Drift
-    prediction_check_result = PredictionDrift().run(train_dataset=stream_df, test_dataset=test_df,
-                                                    train_predictions=stream_labels, test_predictions=test_labels)
+    prediction_check_result = PredictionDrift().run(
+        train_dataset=stream_text_data, 
+        test_dataset=test_text_data,
+        train_predictions=stream_labels, 
+        test_predictions=test_labels,
+        model_classes=["negative", "neutral", "positive"]
+    )
     prediction_result_value = prediction_check_result.value
 
     # Extract the Drift score and compare against the threshold
