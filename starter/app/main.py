@@ -16,11 +16,12 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
+from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
 from pydantic import BaseModel
 from utils import load_classifier
 
-logger= logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 logging.basicConfig(level=logging.INFO)
 
@@ -58,16 +59,17 @@ def log(level: str, message: str, **kwargs) -> None:
         logger.info(json_obj)
 
 
-# TODO (Task 6)
-# Define the following Prometheus metrics:
-# 1. A Counter for the total number of prediction requests, labelled by sentiment.
-# 2. A Histogram for prediction latency in milliseconds.
-# 3. A Counter for the total number of prediction errors.
-# Then instrument run_predictions() to update each metric accordingly.
-# Documentation: https://prometheus.io/docs/concepts/metric_types/
-PREDICTION_REQUESTS = None
-PREDICTION_LATENCY = None
-PREDICTION_ERRORS = None
+PREDICTION_REQUESTS = Counter(
+    'prediction_requests', 
+    'Total number of prediction requests, labeled by sentiment',
+    labelnames=['sentiment']
+)
+PREDICTION_LATENCY = Histogram(
+    'prediction_latency', 
+    'Prediction latency in milliseconds',
+    buckets=[0.0005, 0.001, 0.0025, 0.005, 0.0075, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 1.0] # ms-scale
+)
+PREDICTION_ERRORS = Counter('prediction_errors', 'Total number of prediction errors')
 
 load_dotenv()
 
@@ -113,7 +115,8 @@ def run_predictions(texts: list[str]) -> list[PredictionResult]:
 
         # Run batch inference and compute the latency in ms
         start_time = time.time_ns()
-        outputs = classifiers["sentiment"](texts)
+        # Truncate with max_length of 512 tokens ~ 2000 characters
+        outputs = classifiers["sentiment"](texts, truncation=True, max_length=512)
         end_time = time.time_ns()
         # Convert the difference from ns to ms
         latency_ms = (end_time - start_time) / 1_000_000
@@ -135,14 +138,18 @@ def run_predictions(texts: list[str]) -> list[PredictionResult]:
                 latency_ms=latency_ms
             ))
 
-            # TODO (Task 6): Observe latency_ms on PREDICTION_LATENCY and increment
-            # PREDICTION_REQUESTS (labelled by sentiment) for each prediction.
+            # Observe latency_ms on PREDICTION_LATENCY
+            PREDICTION_LATENCY.observe(latency_ms)
+
+            # Increment PREDICTION_REQUESTS (labelled by sentiment) for each prediction.
+            PREDICTION_REQUESTS.labels(sentiment=label).inc()
 
             # Log each successful prediction
             log("INFO", "Successfully parsed the prediction", sentiment=label, confidence=score, latency_ms=latency_ms)
         return prediction_results
     except Exception as e:
-        # TODO (Task 6): Increment PREDICTION_ERRORS
+        # Increment PREDICTION_ERRORS
+        PREDICTION_ERRORS.inc()
         # Log an unsuccessful prediction as an error 
         log("ERROR", f"An exception occurred while running a prediction: {e}")
         raise
@@ -155,13 +162,9 @@ def run_prediction(text: str) -> PredictionResult:
     return result
 
 
-# TODO (Task 6): Implement the /metrics endpoint.
-# Return the Prometheus metrics in the correct format using generate_latest()
-# and CONTENT_TYPE_LATEST.
-# Documentation: https://prometheus.io/docs/instrumenting/exposition_formats/
 @app.get("/metrics")
 def metrics():
-    raise NotImplementedError
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 @app.get("/health")
