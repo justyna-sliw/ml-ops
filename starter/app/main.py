@@ -60,16 +60,19 @@ def log(level: str, message: str, **kwargs) -> None:
 
 
 PREDICTION_REQUESTS = Counter(
-    'prediction_requests', 
+    'prediction_requests', # Exposed as prediction_requests_total in /metrics
     'Total number of prediction requests, labeled by sentiment',
     labelnames=['sentiment']
 )
-PREDICTION_LATENCY = Histogram(
-    'prediction_latency', 
+PREDICTION_LATENCY_MS = Histogram(
+    'prediction_latency_ms', 
     'Prediction latency in milliseconds',
-    buckets=[0.0005, 0.001, 0.0025, 0.005, 0.0075, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 1.0] # ms-scale
+    buckets=[1, 2.5, 5, 10, 25, 50, 75, 100, 250, 500, 1000] # ms-scale
 )
-PREDICTION_ERRORS = Counter('prediction_errors', 'Total number of prediction errors')
+PREDICTION_ERRORS = Counter(
+    'prediction_errors', # Exposed as prediction_errors_total in /metrics
+    'Total number of prediction errors'
+)
 
 load_dotenv()
 
@@ -138,8 +141,8 @@ def run_predictions(texts: list[str]) -> list[PredictionResult]:
                 latency_ms=latency_ms
             ))
 
-            # Observe latency_ms on PREDICTION_LATENCY
-            PREDICTION_LATENCY.observe(latency_ms)
+            # Observe latency_ms on PREDICTION_LATENCY_MS
+            PREDICTION_LATENCY_MS.observe(latency_ms)
 
             # Increment PREDICTION_REQUESTS (labelled by sentiment) for each prediction.
             PREDICTION_REQUESTS.labels(sentiment=label).inc()
