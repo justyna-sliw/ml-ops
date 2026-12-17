@@ -80,6 +80,11 @@ def main():
     if "text" not in headlines_df.columns:
         print(f"ERROR - Expected 'text' as the column name, got: {headlines_df.columns}")
         sys.exit(1)
+    
+    print(f"INFO - Loaded {len(headlines_df)} headlines")
+
+    # Set the tracking URI to localhost for this script
+    mlflow.set_tracking_uri("http://localhost:5000")
 
     # Set the experiment and start an MLflow run for monitoring
     mlflow.set_experiment(MLFLOW_MONITORING_EXPERIMENT)
